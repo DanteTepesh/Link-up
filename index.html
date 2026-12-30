@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Link Up</title>
+<meta name="claude:search" content="A phone-friendly networking puzzle game. Players order OSI layers, configure cameras so pings succeed, size subnets, match ports and pick routes.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e9eef2;--card:#fff;--ink:#132433;--line:#8ea2b3;--go:#087f5b;--bad:#b3261e;--key:#1459c7;color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c28;--card:#192b3b;--ink:#e7f0f7;--line:#557086;--go:#4fd1a5;--bad:#ff8a80;--key:#79aaff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1c28;--card:#192b3b;--ink:#e7f0f7;--line:#557086;--go:#4fd1a5;--bad:#ff8a80;--key:#79aaff;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 'Space Grotesk',system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:16px}
+button,input{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:6px;padding:11px;width:100%;margin:4px 0;text-align:left}
+button{cursor:pointer}.go{background:var(--key);border-color:var(--key);color:var(--bg);text-align:center;font-weight:700}
+.dev{border-left:8px solid var(--go);background:var(--card);padding:8px 12px;margin:6px 0}
+#msg{font-weight:700;min-height:3em}#bench{position:relative;height:390px;border:2px dashed var(--line);border-radius:10px;touch-action:none}#bench svg{position:absolute;inset:0;width:100%;height:100%}#bench line{stroke:var(--key);stroke-width:5}#bench .node{position:absolute;width:104px;margin:0;padding:5px;text-align:center;transform:translate(-50%,-50%);font-size:13px;user-select:none;touch-action:none}#bench .sel{border-color:var(--go);border-width:4px}label{display:block;margin-top:6px}
+</style></head><body><main id="app"></main>
+<script>
+const app=document.getElementById('app');
+let done=[];try{done=JSON.parse(localStorage.getItem('linkup3'))||[]}catch(e){}
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const shuffle=a=>[...a].sort(()=>Math.random()-.5);
+const ip=s=>{const p=s.trim().split('.');return p.length===4&&p.every(x=>/^\d{1,3}$/.test(x)&&+x<256)?p.reduce((n,x)=>n*256+ +x,0):null};
+const net=(n,c)=>Math.floor(n/2**(32-c));
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;app.append(e);return e};
+const say=(t,ok)=>{const m=document.getElementById('msg');m.textContent=t;m.style.color=ok?'var(--go)':'var(--bad)'};
+function win(i,why){if(!done.includes(i))done.push(i);try{localStorage.setItem('linkup3',JSON.stringify(done))}catch(e){}say('Solved. '+why,true)}
+function start(title,brief){app.innerHTML='';el('button','Back to levels').onclick=home;el('h2',title);el('p',brief)}
+const footer=()=>el('p','').id='msg';
+
+function layers(i){
+  start('Stack the layers','Tap the OSI layers in order, from the cable (layer 1) up to the app (layer 7).');
+  const L=['Physical','Data link','Network','Transport','Session','Presentation','Application'];
+  const hint=['moves raw bits over cable or radio','moves frames between MAC addresses','routes packets between IP networks','TCP and UDP deliver data between ports','keeps a conversation open','formats and encrypts data','what the software uses, like HTTP'];
+  let n=0;
+  shuffle(L).forEach(x=>{const b=el('button',x);b.onclick=()=>{
+    if(x!==L[n])return say('Not yet. Layer '+(n+1)+' '+hint[n]+'.');
+    b.disabled=true;b.textContent=(n+1)+'. '+x;say(x+' '+hint[n]+'.',true);
+    if(++n===7)win(i,'Troubleshoot from layer 1 up: check the cable first.')}});
+  footer();
+}
+
+function config(i,routed){
+  const t=rnd(10,200),cidr=24,lan='192.168.'+t+'.',nvr=routed?'10.0.'+rnd(1,99)+'.20':lan+'20',gw=lan+'1';
+  start(routed?'Across the router':'Bring the camera online',routed?'The recorder (NVR) is on another network. Configure the camera so the ping gets there.':'A new camera is on the same switch as the recorder (NVR). Give it an address so they can talk.');
+  el('div','NVR: '+nvr+' /24','dev');
+  el('div','Another camera: '+lan+'21 /24','dev');
+  if(routed)el('div','Router, camera side: '+gw+' /24','dev');
+  const field=(name,ph)=>{el('label',name);const f=el('input','');f.placeholder=ph;f.inputMode='decimal';f.setAttribute('aria-label',name);return f};
+  const a=field('Camera IP address','e.g. 192.168.1.50'),m=field('Prefix length (the number after /)','e.g. 16'),g=routed?field('Default gateway','router address'):null;
+  el('button','Ping the NVR','go').onclick=()=>{
+    const x=ip(a.value),c=+m.value.replace('/','');
+    if(x===null)return say('That is not a valid IPv4 address: four numbers, 0 to 255.');
+    if([nvr,lan+'21',gw].some(s=>ip(s)===x))return say('IP conflict. Another device already uses that address.');
+    if(net(x,24)!==net(ip(gw),24))return say('No reply. This switch serves the '+lan+'0/24 network, and your address is outside it.');
+    if(x%256===0||x%256===255)return say('That is the network or broadcast address. Devices cannot use it.');
+    if(c!==cidr)return say('Mask mismatch. This network is /24, meaning the first three numbers identify it.');
+    if(routed&&ip(g.value)!==ip(gw))return say('Destination unreachable. To leave its own network, the camera must send to the router on its side.');
+    win(i,routed?'Traffic for other networks goes to the default gateway.':'Same network, unique host address: no router needed.')};
+  footer();
+}
+
+function quiz(i,title,brief,make,rounds,why){
+  let n=0;
+  (function next(){
+    const [q,right,opts]=make(n);
+    start(title,brief);el('h3',(n+1)+' of '+rounds+': '+q);
+    shuffle(opts).forEach(o=>el('button',o).onclick=()=>{
+      if(o!==right)return say('Not that one. Think it through and try again.');
+      app.querySelectorAll('button').forEach((b,k)=>{if(k)b.disabled=true});
+      say('Correct: '+right+'. '+why(q,right),true);
+      el('button',n+1<rounds?'Next question':'Finish level','go').onclick=()=>{if(++n<rounds)next();else{win(i,'All '+rounds+' correct.');home()}}});
+    footer();
+  })();
+}
+
+const subnet=i=>quiz(i,'Size the subnet','Pick the smallest subnet that fits. Every subnet loses 2 addresses (network and broadcast), and the gateway needs one.',()=>{
+  const p=rnd(25,29),h=2**(32-p),need=rnd(h/2-2,h-3);
+  return [need+' cameras plus a gateway','/'+p,['/25','/26','/27','/28','/29']]},4,
+  (q,r)=>{const h=2**(32-r.slice(1));return r+' has '+h+' addresses, '+(h-2)+' usable. That covers the cameras and gateway, and the next size down is too small.'});
+
+const P=shuffle([['RTSP video stream','554'],['HTTPS web login','443'],['SSH remote shell','22'],['DNS name lookup','53'],['DHCP server','67'],['NTP time sync','123']]);
+const ports=i=>quiz(i,'Open the right port','The firewall blocks everything. Which port does each service need?',n=>[P[n][0],P[n][1],P.map(x=>x[1])],6,(q,r)=>q+' uses port '+r+'. '+({554:'Recorders pull live video from cameras this way.',443:'It is the encrypted version of web browsing.',22:'It gives encrypted remote control of a device.',53:'It turns names like example.com into IP addresses.',67:'Devices ask it for an address automatically.',123:'Correct clocks keep video timestamps trustworthy.'})[r]);
+
+const R=[['10.1.2.77','Link C'],['10.1.9.5','Link B'],['10.8.0.1','Link A'],['8.8.8.8','Internet']];
+const routes=i=>quiz(i,'Route the packet','The most specific match (longest prefix) wins.\n10.0.0.0/8 → Link A. 10.1.0.0/16 → Link B. 10.1.2.0/24 → Link C. 0.0.0.0/0 → Internet.',n=>['Packet for '+R[n][0],R[n][1],['Link A','Link B','Link C','Internet']],4,(q,r)=>({'Link C':'10.1.2.77 matches /8, /16 and /24. The /24 is the most specific.','Link B':'10.1.9.5 matches /8 and /16 but not 10.1.2.0/24, so /16 wins.','Link A':'10.8.0.1 starts with 10 but not 10.1, so only /8 and the default match.','Internet':'8.8.8.8 matches nothing except the default route, 0.0.0.0/0.'})[r]);
+
+const B=[['A camera needs to send video to a recorder in the same room. What connects them?','A switch',['A switch','A monitor','A power strip']],['Which device joins two different networks together?','A router',['A router','A switch','A keyboard']],['What is an IP address for?','Saying which device to send data to',['Saying which device to send data to','Powering the device','Storing video']],['You ping a camera and get a reply. What does that show?','The camera can be reached over the network',['The camera can be reached over the network','The picture is in focus','The recorder is recording']]];
+const basics=i=>quiz(i,'Meet the network','Pick the best answer.',n=>B[n],4,(q,r)=>'The answer is: '+r+'. Try it again.');
+const A=[['In 192.168.1.50 /24, which part names the network?','192.168.1',['192.168.1','50','192']],['Which address is on the same /24 network as 192.168.1.50?','192.168.1.9',['192.168.1.9','192.168.2.50','10.168.1.50']],['Which of these is a valid IP address?','10.0.0.8',['10.0.0.8','10.0.0.300','10.0.8']]];
+const address=i=>quiz(i,'Read an address','Think of the street name and the house number.',n=>A[n],3,(q,r)=>({'192.168.1':'/24 means the first three numbers name the network. The 50 is the device.','192.168.1.9':'It starts with the same three numbers, so it is on the same street. The others are not.','10.0.0.8':'It has four numbers, all between 0 and 255. 300 is too big, and 10.0.8 has only three.'})[r]);
+const LESSONS=['A switch connects devices in one local network. Each cable goes into a port. Ping asks a device “are you there?”','A router connects one network to another. Switches stay inside one network.','Troubleshooting means testing, comparing what works with what fails, then fixing one thing at a time.','An IP address is a device’s address on a network: four numbers from 0 to 255, like 192.168.1.50. The /24 after it means the first three numbers are the network (the street) and the last is the device (the house number).','Every camera needs its own address on the same network as the recorder. Two devices must never share one. In a /24, the last number cannot be 0 (names the network) or 255 (message to everyone).','A device can talk directly only to its own network. For anywhere else it hands the data to its default gateway: the router’s address on its own side.','Networking is described in 7 layers, like a parcel being wrapped. Bottom to top: Physical (cable), Data link (the device’s hardware address, called a MAC), Network (IP), Transport (delivery, TCP or UDP), Session (the conversation), Presentation (format and encryption), Application (the software you use).','If an IP address finds the building, a port number finds the door for one service. Common ones: web login (HTTPS) 443, secure remote control (SSH) 22, camera video (RTSP) 554, name lookup (DNS) 53, handing out addresses (DHCP) 67, clock sync (NTP) 123.','The number after the slash sets the size of a network. /24 holds 256 addresses, /25 holds 128, /26 holds 64, /27 holds 32, /28 holds 16, /29 holds 8. Two are always reserved, so subtract 2 for usable ones.','A router keeps a list of routes. 10.0.0.0/8 covers anything starting with 10. 10.1.0.0/16 covers anything starting 10.1. 10.1.2.0/24 covers 10.1.2. When several match, the most specific (biggest slash number) wins. 0.0.0.0/0 matches everything, as a last resort.'];
+function lesson(i){const [name,run]=LEVELS[i];start(name,LESSONS[i]);el('button','Start puzzle','go').onclick=()=>run(i)}
+function bench(i,title,brief,D,pre,goals,why){
+  start(title,brief+' Drag to move. Tap one device, then another, to plug or unplug a cable.');
+  const box=el('div','');box.id='bench';box.innerHTML='<svg></svg>';const svg=box.firstChild;
+  let L=pre.map(a=>({a:a[0],b:a[1],bad:a[2]})),sel=null;
+  const max={cam:1,nvr:1,pc:1,sw:8,rt:2};
+  const draw=()=>{svg.innerHTML=L.map(l=>`<line x1="${D[l.a][2]}%" y1="${D[l.a][3]}%" x2="${D[l.b][2]}%" y2="${D[l.b][3]}%"/>`).join('');D.forEach(d=>{d.el.style.left=d[2]+'%';d.el.style.top=d[3]+'%';d.el.classList.toggle('sel',d===D[sel])})};
+  const tap=k=>{if(sel===null)sel=k;else if(sel===k)sel=null;else{const at=L.findIndex(l=>(l.a===sel&&l.b===k)||(l.b===sel&&l.a===k));if(at>=0){L.splice(at,1);say('Cable unplugged.',true)}else{const full=[sel,k].find(n=>L.filter(l=>l.a===n||l.b===n).length>=max[D[n][0]]);if(full!==undefined)say(D[full][1]+' has no free port.');else{L.push({a:sel,b:k});say('Cable plugged in.',true)}}sel=null}draw()};
+  D.forEach((d,k)=>{const b=document.createElement('button');b.className='node';b.innerHTML={cam:'📷',nvr:'📼',pc:'💻',sw:'🔀',rt:'🌐'}[d[0]]+'<br>'+d[1];box.append(b);d.el=b;let s,moved;
+    b.onpointerdown=e=>{s=[e.clientX,e.clientY];moved=false;b.setPointerCapture(e.pointerId)};
+    b.onpointermove=e=>{if(!s||(!moved&&Math.hypot(e.clientX-s[0],e.clientY-s[1])<8))return;moved=true;const r=box.getBoundingClientRect();d[2]=Math.max(14,Math.min(86,(e.clientX-r.left)/r.width*100));d[3]=Math.max(9,Math.min(91,(e.clientY-r.top)/r.height*100));draw()};
+    b.onpointerup=()=>{if(s&&!moved)tap(k);s=null};
+    b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(k)}}});
+  const reach=(a,z)=>{const q=[[a]],seen=new Set([a]);while(q.length){const p=q.shift(),n=p[p.length-1];if(n===z)return p;if(n!==a&&!['sw','rt'].includes(D[n][0]))continue;L.forEach(l=>{if(l.bad)return;const m=l.a===n?l.b:l.b===n?l.a:null;if(m!==null&&!seen.has(m)){seen.add(m);q.push([...p,m])}})}};
+  el('button','Ping test','go').onclick=()=>{
+    const out=goals.map(([a,z,needRouter])=>{const p=reach(a,z),n=D[a][1]+' to '+D[z][1]+': ';
+      if(!p)return n+'no reply';const r=p.some(k=>D[k][0]==='rt');
+      if(needRouter&&!r)return n+'different networks, needs the router';return n+'reply ✓'});
+    const ok=out.every(t=>t.endsWith('✓'));say(out.join('\n'),ok);if(ok)win(i,out.join('. ')+'. Why it works: '+why)};
+  footer();document.getElementById('msg').style.whiteSpace='pre-line';draw();
+}
+const plug=i=>bench(i,'Plug it in','Get both cameras talking to the recorder.',[['cam','Camera 1',22,14],['cam','Camera 2',78,14],['sw','Switch',50,50],['nvr','Recorder',50,85]],[],[[0,3],[1,3]],'the recorder has one port. A switch has many, and passes data between everything plugged into it.');
+const office=i=>bench(i,'Reach the office','The office PC is on a different network from the camera. Connect them.',[['cam','Camera',18,12],['sw','Camera switch',30,37],['rt','Router',70,50],['sw','Office switch',30,66],['pc','Office PC',75,87]],[],[[0,4,true]],'each switch serves one local network. Only a router can pass data from one network to another.');
+const fault=(i,dead=rnd(0,1))=>bench(i,'Find the dead cable','One camera is offline. All cables look fine. Ping test, work out the bad one, then unplug it and plug it back in.',[['cam','Gate cam',20,12],['cam','Door cam',80,12],['sw','Switch A',30,45],['sw','Switch B',70,62],['nvr','Recorder',35,87]],[[0,2],[1,3],[2,3],[2,4]].map((c,k,all)=>[...c,k===dead]),[[0,4],[1,4]],'only the camera behind the bad cable failed, so the shared cables were fine. Comparing what works with what does not narrows the fault.');
+const LEVELS=[['Plug it in',plug],['Reach the office',office],['Find the dead cable',fault],['Read an address',address],['Bring the camera online',i=>config(i,false)],['Across the router',i=>config(i,true)],['Stack the layers',layers],['Open the right port',ports],['Size the subnet',subnet],['Route the packet',routes]];
+document.head.insertAdjacentHTML('beforeend','<style>.row{display:flex;gap:8px;align-items:center;margin:5px 0}.row span{flex:1;font-size:15px}.slot{flex:0 0 46%;min-height:46px;border:2px dashed var(--line);border-radius:6px;display:flex}.tray{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.tile{width:auto;margin:0;padding:8px 12px;touch-action:none;user-select:none}.slot .tile{width:100%;border:0}</style>');
+function drag(i,title,brief,rounds){
+  let n=0;
+  (function next(){
+    const [q,labels,answers,extra,why]=rounds[n];
+    start(title,brief);el('h3',(n+1)+' of '+rounds.length+': '+q);
+    const slots=labels.map(t=>{const row=el('div','','row'),s=document.createElement('span'),d=document.createElement('div');s.textContent=t;d.className='slot';row.append(s,d);return d});
+    const tray=el('div','','tray');
+    shuffle([...answers,...extra]).forEach(t=>{const b=document.createElement('button');b.className='tile';b.textContent=t;tray.append(b);let s,moved;
+      const put=to=>{if(to&&to.firstChild&&to.firstChild!==b)tray.append(to.firstChild);(to||tray).append(b)};
+      b.onpointerdown=e=>{s=[e.clientX,e.clientY];moved=false;b.setPointerCapture(e.pointerId)};
+      b.onpointermove=e=>{if(!s)return;const x=e.clientX-s[0],y=e.clientY-s[1];if(Math.hypot(x,y)>8)moved=true;if(moved){b.style.position='relative';b.style.zIndex=5;b.style.transform=`translate(${x}px,${y}px)`;if(e.clientY>innerHeight-60)scrollBy(0,12);if(e.clientY<60)scrollBy(0,-12)}};
+      b.onpointercancel=()=>{s=null;b.style.transform=''};
+      b.onpointerup=e=>{if(!s)return;s=null;b.style.transform='';b.style.position='';if(moved){b.style.visibility='hidden';const hit=document.elementFromPoint(e.clientX,e.clientY);b.style.visibility='';put(hit&&hit.closest('.slot'))}else put(b.parentNode===tray?slots.find(d=>!d.firstChild):null)};
+    });
+    const check=el('button','Check my answer','go');
+    check.onclick=()=>{
+      if(slots.some(d=>!d.firstChild))return say('Fill every space first.');
+      const wrong=slots.filter((d,k)=>d.firstChild.textContent!==answers[k]);
+      if(wrong.length){wrong.forEach(d=>tray.append(d.firstChild));return say(wrong.length+' in the wrong place. They are back in the tray; the right ones stayed.')}
+      check.disabled=true;tray.remove();say('Correct. '+why,true);
+      el('button',n+1<rounds.length?'Next puzzle':'Finish level','go').onclick=()=>{if(++n<rounds.length)next();else{win(i,'');home()}}};
+    footer();
+  })();
+}
+const pack=(title,brief,rounds)=>[title,i=>drag(i,title,brief,rounds)];
+const brief='Drag each tile into place (or tap it). Tap a placed tile to remove it.';
+const oct=['1st number','2nd number','3rd number','4th number'];
+LEVELS[3]=pack('Build the address',brief,[
+ ['The network is 192.168.5.0/24 and the camera is device 40.',oct,['192','168','5','40'],['0','255','300'],'With /24 the first three numbers (192.168.5) name the network and every device on it shares them. The last number picks out one device. 0 is reserved as the network’s own name, 255 is the broadcast that reaches everyone, and 300 cannot exist because each number is 8 bits, so it stops at 255.'],
+ ['Give the gateway the first usable address on 10.20.30.0/24.',oct,['10','20','30','1'],['0','255','31'],'The first usable address is one above the network address. Using .1 for the router is a habit, not a rule, but it makes faults easier to trace. Every device needs this address as its default gateway to reach other networks.'],
+ ['A camera could not get an address automatically. Build one it might give itself.',oct,['169','254','12','7'],['192','10'],'An address starting 169.254 is self-assigned (called APIPA on Windows). It means the device asked for an address and no DHCP server answered. Check the cable, the switch port, the VLAN and the DHCP server, in that order.']]);
+LEVELS[7]=pack('Open the right port',brief,[['Match each service to its port.',['Live camera video (RTSP)','Secure web login (HTTPS)','Secure remote control (SSH)','Name lookup (DNS)','Clock sync (NTP)'],['554','443','22','53','123'],['80','23'],'A port tells a device which service the data is for. RTSP 554 carries the video request. HTTPS 443 is encrypted, while HTTP 80 is not. SSH 22 is encrypted remote control, while Telnet 23 sends passwords in readable text, so switch it off. DNS 53 turns names into addresses. NTP 123 keeps timestamps accurate, which matters when footage is used as evidence.']]);
+LEVELS[9]=pack('Route the packet','Routes: 10.0.0.0/8 to A, 10.1.0.0/16 to B, 10.1.2.0/24 to C, anything else to Internet.',[['Send each packet down the right link.',['10.1.2.77','10.1.9.5','10.8.0.1','8.8.8.8'],['Link C','Link B','Link A','Internet'],[],'A router picks the most specific match, meaning the longest prefix. 10.1.2.77 fits three routes and /24 is longest. 10.1.9.5 misses the /24, so /16 wins. 10.8.0.1 only fits /8. 8.8.8.8 fits none, so it follows the default route, 0.0.0.0/0.']]);
+const add=(p,lesson)=>{LEVELS.push(p);LESSONS.push(lesson)};
+add(pack('Crimp the plug',brief,[['Wire an RJ45 plug to the T568B standard.',['Pin 1','Pin 2','Pin 3','Pin 4','Pin 5','Pin 6','Pin 7','Pin 8'],['White/orange','Orange','White/green','Blue','White/blue','Green','White/brown','Brown'],[],'Hold the plug with the clip facing away and pin 1 on the left. Use the same standard on both ends for a normal cable. Keep the pairs twisted as close to the plug as you can (within about 13 mm), push every wire fully to the end, and make sure the crimp grips the outer jacket, not just the wires. 100 Mbps uses pins 1, 2, 3 and 6, so a cable can half work while a fault hides on the other pins.']]),'Crimping means fitting a plug to a network cable. Colour order matters because pairs are twisted to cancel interference. Copper Ethernet runs are limited to 100 metres.');
+add(pack('Pick the tester',brief,[['Which tool answers each question?',['Are the 8 wires in the right order?','Which of these cables goes to camera 7?','How far along is the break?','Is the switch port sending power?','Can this run really carry its rated speed?'],['Wiremap tester','Tone generator and probe','TDR','PoE tester','Cable certifier'],['Light meter'],'A wiremap tester shows opens (broken wire), shorts (wires touching), crossed wires and split pairs on better models. A tone generator puts a signal on one cable so the probe can find the other end. A TDR times a reflected pulse to estimate distance to a fault. A PoE tester shows voltage and often power class. A certifier measures performance against the cable category. A light meter is for fibre.']]),'Different testers answer different questions. Start with the cheapest one that can answer yours.');
+add(pack('Fix it in order','Build the order you would troubleshoot a dead camera.',[['Start at the physical layer and work up.',['First','Second','Third','Fourth','Fifth'],['Check power and link lights','Test the cable','Check IP address and mask','Ping the camera','Check login and video stream'],['Factory reset everything'],'Work from the bottom layer up so you never debug software on a broken cable. Lights cost nothing to check. Then the cable, then addressing, then reachability, and only then the application. Change one thing at a time, retest, and write down what fixed it. A factory reset destroys evidence and settings, so it is a last resort.']]),'Good troubleshooting is a fixed order, not guessing.');
+add(pack('Lock it down',brief,[['Match each idea to its meaning.',['Encryption','Hashing','HTTPS','VPN','WPA3'],['Scrambles data; a key unscrambles it','One-way fingerprint of data','Encrypted web traffic','Encrypted tunnel across a network','Current Wi-Fi security standard'],['Makes a cable faster'],'Encryption is reversible with the right key and protects privacy. Hashing is not meant to be reversed: it checks that a file or password matches, which helps show footage was not altered. HTTPS uses TLS so logins cannot simply be read in transit. A VPN lets you reach cameras remotely without exposing them to the internet. Also change default passwords and update firmware.']]),'Encryption basics: keep outsiders from reading or changing your data.');
+const DEEP={0:' Each port is its own connection, and the switch learns which device (MAC address) sits on which port so it sends data only where needed.',1:' Each side needs the router’s address on its own network set as default gateway, or replies never come back.',2:' In real life, also check link lights and swap in a known good cable to confirm your diagnosis.',4:' The mask decides what counts as local. A wrong mask can make a camera reachable by some devices and not others.',5:' Ping goes there and back, so both ends need a working route.',6:' Lower layers carry the higher ones, so a layer 1 fault breaks everything above it.'};
+const solved=win;win=(i,w)=>solved(i,w+(DEEP[i]||''));
+function home(){
+  app.innerHTML='';el('h1','Link Up');el('p','Fix the network, one puzzle at a time. '+done.length+' of '+LEVELS.length+' solved.');
+  LEVELS.forEach(([name,run],i)=>el('button',(i+1)+'. '+name+(done.includes(i)?'  ✓':'')).onclick=()=>lesson(i));
+}
+home();
+</script></body></html>
