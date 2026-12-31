@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Link Up</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#101820"><link rel="icon" href="icon-192.png">
-<meta name="claude:search" content="A phone-friendly networking puzzle game. Players order OSI layers, configure cameras so pings succeed, size subnets, match ports and pick routes.">
+<meta name="claude:search" content="A phone-friendly puzzle game for learning networking, CCTV and technical security skills. Players order OSI layers, get cameras to ping, size subnets, match ports and solve CCTV, gate motor, electric fence and alarm problems. Includes a CCTV sandbox and a fault-finding lab.">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e9eef2;--card:#fff;--ink:#132433;--line:#8ea2b3;--go:#087f5b;--bad:#b3261e;--key:#1459c7;color-scheme:light}
@@ -28,6 +28,21 @@ button{border-radius:10px;box-shadow:0 4px 0 #070c11;transition:transform .08s}b
 #bench line{stroke-linecap:round}#bench line:nth-of-type(3n+2){stroke:#f2c14e}#bench line:nth-of-type(3n){stroke:#c084fc}
 #bench .node svg{position:static;width:46px;height:30px;display:block;margin:auto}
 .packet{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--go);box-shadow:0 0 14px 4px var(--go);pointer-events:none;z-index:3}
+body{background:radial-gradient(900px 420px at 50% -120px,#1d4464 0,transparent 70%),#0c131b;min-height:100vh}
+main{padding:18px 16px 40px}h2{font-size:27px;line-height:1.15;margin:18px 0 8px}
+button,input{border:1px solid #33495e;border-radius:14px;background:linear-gradient(#223344,#1b2937);padding:13px 14px;box-shadow:0 3px 0 #060a0e}
+.go{background:linear-gradient(#5fd0ff,#2aa7e8);border:0;font-size:18px}
+.tile{background:linear-gradient(#ffd56b,#eeb53d);color:#1b1400;border:0;border-radius:10px}
+.slot{border:2px dashed #47637d;border-radius:12px}.row{background:#131e29;border-radius:14px;padding:6px 8px}
+.dev{border-radius:12px;border-left-width:5px}#bench{border:1px solid #3a536a;box-shadow:inset 0 0 30px #000a}
+.hero{display:flex;align-items:center;gap:14px;margin:6px 0 4px}.hero h1{margin:0;font-size:40px;letter-spacing:-1px}.hero svg{width:56px;height:56px}
+.sec{margin:24px 0 8px;color:var(--acc);letter-spacing:.02em;font-size:21px}
+.card{display:block;border-left:5px solid var(--acc);padding:13px 16px}.card b{display:flex;justify-content:space-between;gap:8px}.card small{color:#9db1c3;font-weight:400}
+.bar{display:block;height:8px;border-radius:9px;background:#0a1118;margin-top:9px;overflow:hidden}.bar u{display:block;height:100%;background:var(--acc)}
+.unit{margin:22px 0 6px;font-size:15px;color:var(--acc);border-bottom:1px solid #2b4155;padding-bottom:6px}
+.lv i{width:34px;height:34px;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700;background:#0d1620;border:2px solid #3b5368;box-shadow:none}
+.done i{background:var(--go);border-color:var(--go);color:#06251a}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--go);color:#06251a;font-weight:700;padding:13px 22px;border-radius:30px;white-space:nowrap;z-index:20;pointer-events:none;box-shadow:0 8px 30px #000a}
 </style></head><body><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -195,7 +210,7 @@ gen(3,'Wildcard masks','A wildcard mask is 255 minus each part of the subnet mas
 gen(3,'Summarise routes','Neighbouring equal blocks that start on the right boundary combine into one shorter prefix.',()=>{const bits=rnd(1,3),c=2**bits,s=rnd(0,255/c|0)*c;return ['One summary for 10.1.'+s+'.0/24 to 10.1.'+(s+c-1)+'.0/24?','10.1.'+s+'.0/'+(24-bits),['10.1.'+s+'.0/'+(25-bits),'10.1.'+s+'.0/'+(23-bits),'10.1.'+s+'.0/24'],c+' networks need '+bits+' fewer network bits, giving /'+(24-bits)+'.']});
 document.head.insertAdjacentHTML('beforeend','<style>p{white-space:pre-line}</style>');
 let rank=null;
-home=function(){
+var home=function(){
   app.innerHTML='';
   if(rank===null){el('h1','Link Up');el('p','Pick your rank.');RANKS.forEach(([n,ids],r)=>{if(r===0)el('h3','Networking');if(r===4)el('h3','CCTV');if(r===9)el('h3','Technical');el('button',n+' · '+ids.filter(i=>done.includes(i)).length+' of '+ids.length,'lv').onclick=()=>{rank=r;home()}});return}
   el('button','All ranks').onclick=()=>{rank=null;home()};el('h2',RANKS[rank][0]);
@@ -319,11 +334,235 @@ exam(9,'Technical Apprentice final exam',[['Before opening a gate motor:','Isola
 const order=(r,names)=>{const ids=RANKS[r][1],blocks=[];ids.forEach(i=>{if(HEAD[i]||!blocks.length||/final exam/.test(LEVELS[i][0]))blocks.push([]);blocks[blocks.length-1].push(i)});const at=b=>{const k=names.indexOf(HEAD[b[0]]);return k<0?99:k};RANKS[r][1]=blocks.sort((a,b)=>at(a)-at(b)).flat()};
 order(4,['Safety and tools','Cameras and recorders','Analog cable and power','IP camera systems','Views and recording','Finding CCTV faults','Conduct and law']);
 order(9,['Work safely','Electricity basics','Gate motors','Boom gates','Electric fences','Home alarms']);
+unit(0,'Wireless links',[['Point to point','A wireless bridge is two radios that replace a cable between two places. Each radio is powered and wired to a switch, usually by PoE.'],['Line of sight','The radios must see each other, with clear space around that line (the Fresnel zone). Trees, roofs and vehicles weaken it. Poor aim and interference cause drops.']],[['Wireless words','Link two sites without digging.','PtP=One radio to one radio|PtMP=One radio to several|Line of sight=Clear path between antennas|Fresnel zone=Space around the path to keep clear|Interference=Other signals on the channel|dBm=Unit of signal strength']]);
+unit(4,'Wireless links for CCTV',[['Where they fit','Use a bridge for a gatehouse or outbuilding where cable is impractical. The cameras still need their own power and network at the far side.'],['Planning and faults','Add up all camera bitrates and leave spare capacity. If every far camera drops together, check radio power, link status, aim, obstructions and channel before touching the cameras.']],[['Bridge care','Test the link first.','All far cameras offline=Check the bridge link|One far camera offline=Check that camera and cable|Weak signal=Aim or obstruction|Strong signal but drops=Possible interference|Capacity=Must exceed total bitrate|Waterproof joints=Stops water damaging connectors']]);
 const solved=win;win=(i,w)=>solved(i,w+(DEEP[i]||''));
-function home(){
-  app.innerHTML='';el('h1','Link Up');el('p','Fix the network, one puzzle at a time. '+done.length+' of '+LEVELS.length+' solved.');
-  LEVELS.forEach(([name,run],i)=>{const b=el('button','','lv'+(done.includes(i)?' done':''));b.append(document.createElement('i'),(i+1)+'. '+name);b.onclick=()=>lesson(i)});
+const ACC=r=>r<4?'#4cc3ff':r<9?'#c99bff':'#ffc24d';
+const bar=ids=>{const n=ids.filter(i=>done.includes(i)).length;return {n,html:'<span class="bar"><u style="width:'+(ids.length?n/ids.length*100:0)+'%"></u></span>'}};
+home=function(){
+  app.innerHTML='';scrollTo(0,0);
+  if(rank===null){
+    const h=el('div','','hero');h.innerHTML='<svg viewBox="0 0 56 56"><rect width="56" height="56" rx="15" fill="#17283a"/><path d="M15 39L28 17L41 39" fill="none" stroke="#4cc3ff" stroke-width="3"/><circle cx="15" cy="39" r="6" fill="#ffc24d"/><circle cx="28" cy="17" r="6" fill="#3ee68a"/><circle cx="41" cy="39" r="6" fill="#c99bff"/></svg><h1>Link Up</h1>';
+    el('p','Pick a track and keep your levels climbing.');
+    RANKS.forEach(([name,ids],r)=>{
+      if(r===0||r===4||r===9){const t=el('h3',r===0?'Networking':r===4?'CCTV':'Technical','sec');t.style.setProperty('--acc',ACC(r))}
+      const p=bar(ids),b=el('button','','card');b.style.setProperty('--acc',ACC(r));
+      b.innerHTML='<b><span>'+name.replace(/^(CCTV|Technical) /,'')+'</span><small>'+p.n+' / '+ids.length+'</small></b>'+p.html;
+      b.onclick=()=>{rank=r;home()}});
+    return}
+  app.style.setProperty('--acc',ACC(rank));
+  el('button','\u2190 All ranks').onclick=()=>{rank=null;home()};
+  const [name,ids]=RANKS[rank],p=bar(ids);el('h2',name);el('div','').innerHTML=p.n+' of '+ids.length+' complete'+p.html;
+  ids.forEach((i,k)=>{if(HEAD[i])el('h3',HEAD[i],'unit');const ok=done.includes(i),b=el('button','','lv'+(ok?' done':'')),num=document.createElement('i'),t=document.createElement('span');num.textContent=ok?'\u2713':k+1;t.textContent=LEVELS[i][0];b.append(num,t);b.onclick=()=>lesson(i)});
+};
+const plainWin=win;win=(i,w)=>{const fresh=!done.includes(i);plainWin(i,w);if(!fresh)return;const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent='\u2605 Level complete';document.body.append(t);setTimeout(()=>t.remove(),1800);if(navigator.vibrate)navigator.vibrate(60)};
+/* CCTV sandbox and fault lab. Saved as 'f0', 'f1'... so level order is untouched. */
+document.head.insertAdjacentHTML('beforeend','<style>select{font:inherit;color:var(--ink);background:#1b2937;border:1px solid #33495e;border-radius:14px;padding:12px;width:100%;margin:4px 0}</style>');
+const NET='192.168.10.',GW=NET+'1',H='Hikvision ',D='Dahua ';
+const KIT={ip:{cam:[H+'DS-2CD1023G0E-I',H+'DS-2CD1143G0-I',D+'IPC-HDW1830T-S6',D+'IPC-HFW3541E-AS-S2'],rec:[[H+'DS-7604NI-K1(B) NVR',4],[H+'DS-7608NI-K1(B) NVR',8],[D+'NVR4108HS-8P-EI NVR',8],[H+'DS-7616NI-K1(B) NVR',16],[H+'DS-7732NI-K4 NVR',32]]},
+an:{cam:[H+'DS-2CE16D0T-IT3F',H+'DS-2CE76D0T-ITPFS',D+'HAC-HDW1509T-A-LED',D+'HAC-WFW1500C'],rec:[[H+'iDS-7204HQHI-M1/S DVR',4],[H+'iDS-7208HQHI-M1/S DVR',8],[D+'XVR5108HS-I3 DVR',8],[H+'iDS-7216HQHI-M1/S DVR',16],[D+'XVR5216AN-I3 DVR',16]]},
+sw:[[H+'DS-3E0105P-E(B)',4],[H+'DS-3E0109P-E(C)',8],[D+'PFS3006-4ET-60',4],[D+'PFS3010-8ET-96',8]],
+mon:[H+'DS-D5022FN',H+'DS-D5024FN',D+'LM22-B200S',D+'LM43-F200']};
+const STD={cam:0,rec:1,swm:1,mon:0};
+const rec=s=>s.rt?'10.0.0.20':NET+'20';
+const make=(t,n,sw,rt,set,kit=STD)=>({kit,t,n,sw,rt,f:[],psu:set?10:0,log:'',c:Array.from({length:n},(_,k)=>({ip:set?NET+(31+k):'',m:set?'24':'',gw:set&&rt?GW:'',s:k%sw}))});
+const pick=(label,opts,val,fn)=>{el('label',label);const x=el('select','');opts.forEach(([v,t])=>x.add(new Option(t,v)));x.value=val;x.onchange=()=>fn(x.value);return x};
+function problem(s,k){
+  const r=KIT[s.t].rec[s.kit.rec];
+  if(k>=r[1])return 'No free recorder channel: this recorder has '+r[1]+'.';
+  if(s.t==='ip'){const q=KIT.sw[s.kit.swm][1];if(s.c.slice(0,k).filter(o=>o.s===s.c[k].s).length>=q)return 'No free PoE port: this switch has '+q+'.'}
+  if(s.t==='an')return s.psu<s.n+1?'Power supply too small: allow 1 A per camera plus spare.':'';
+  const c=s.c[k],x=ip(c.ip);
+  if(x===null)return 'No valid IP address set.';
+  if(s.c.some((o,j)=>j!==k&&ip(o.ip)===x)||x===ip(rec(s))||x===ip(GW))return 'IP conflict: replies come and go.';
+  if(net(x,24)!==net(ip(GW),24)||x%256===0||x%256===255)return 'Address is not usable on '+NET+'0/24.';
+  if(+c.m!==24)return 'Wrong prefix. This network is /24.';
+  if(s.rt&&ip(c.gw)!==ip(GW))return 'No route back: check the gateway.';
+  return '';
 }
+const SOFT={ir:['Clean the dome or re-angle camera ','milky white picture at night.'],dn:['Set Day/Night to Auto on camera ','clear by day, black at night.'],fl:['Match shutter to 50 Hz on camera ','stripes or flicker across the picture.'],pw:['Correct the password on the recorder for camera ','recorder says wrong password.']};
+const WL=[['wpwr','Restore bridge radio power'],['walign','Realign the bridge antennas'],['wchan','Change to a cleaner wireless channel']];
+function parts(s,k){
+  const w=s.c[k].s,n=k+1,soft=Object.keys(SOFT).filter(x=>s.t==='ip'||x==='ir'||x==='dn').map(x=>[x+k,SOFT[x][0]+n]),h=['hdmi','Monitor HDMI cable'];
+  if(s.t==='an')return [['cam'+k,'Camera '+n],['coax'+k,'Coax '+n],['bnc'+k,'BNC plug '+n],['pwr'+k,'Power lead '+n],['ch'+k,'DVR channel '+n],['loop'+k,'Ground loop isolator '+n],['drop'+k,'Heavier power cable '+n],...soft,h];
+  return [['cam'+k,'Camera '+n],['cable'+k,'Cable or joint '+n],['port'+k,'Switch port for camera '+n],['sw'+w,'Switch '+(w+1)],['up'+w,'Uplink of switch '+(w+1)],...[...Array(s.rt)].map((_,r)=>['rt'+r,'Router '+(r+1)]),...(s.wl?WL:[]),...soft,h];
+}
+const softOf=(s,k)=>Object.keys(SOFT).find(x=>s.f.includes(x+k));
+const bad=(s,k)=>parts(s,k).map(p=>p[0]).filter(p=>p!=='hdmi'&&!/^(ir|dn|fl|pw)[0-9]/.test(p)&&s.f.includes(p));
+const works=(s,k)=>!problem(s,k)&&!bad(s,k).length;
+function probe(s,k,tool){
+  const has=p=>s.f.includes(p+k),f=x=>s.f.includes(x),w=s.c[k].s,N='Camera '+(k+1)+': ',soft=softOf(s,k);
+  const wl=s.wl&&(f('wpwr')?'Wireless link DOWN: one radio is unpowered.':f('walign')?'Wireless link weak: signal -84 dBm, keeps dropping.':f('wchan')?'Signal strong but heavy interference on this channel.':'');
+  if(tool==='wl')return wl||'Wireless link up, -55 dBm, stable ✓';
+  if(tool==='mon'||(tool==='view'&&f('hdmi')))return KIT.mon[s.kit.mon]+': '+(f('hdmi')?'NO SIGNAL from the recorder.':'receiving the recorder picture ✓');
+  if(tool==='ping')return N+(bad(s,k).length?'request timed out.':problem(s,k)||'reply from '+s.c[k].ip+' ✓');
+  if(tool==='link')return N+(has('cable')||has('port')||has('cam')||f('sw'+w)?'link light OFF.':'link light on.');
+  if(tool==='cable')return N+(has('cable')?'cable test FAILS. Check joints for water.':'cable test passes.');
+  if(tool==='switch')return 'Switch '+(w+1)+': '+(f('sw'+w)?'no lights at all.':f('up'+w)?'powered, but the uplink light is off.':'power and uplink lights on.');
+  if(tool==='gw')return wl||f('sw'+w)||f('up'+w)||f('rt0')?'Gateway: no reply.':f('rt1')?'Gateway replies, but nothing beyond the second router.':'Gateway replies ✓';
+  if(tool==='volt')return N+(has('pwr')?'0 V at the camera.':has('drop')?'9.1 V at the camera (needs 12 V).':'12.1 V at the camera.');
+  if(tool==='bnc')return N+(has('bnc')?'loose strand touching the centre pin.':'BNC plug looks sound.');
+  if(s.t==='ip'&&!works(s,k))return N+'no video.';
+  return N+(problem(s,k)||(has('pwr')||has('cam')||has('coax')||has('ch')?'black screen.':has('bnc')?'flickering, snowy picture.':has('loop')?'bars rolling up the picture.':has('drop')?'drops out when infrared turns on.':soft?SOFT[soft][1]:'clear picture ✓'));
+}
+function coach(s){
+  if(s.f.includes('hdmi'))return 'Start where you are looking.\n'+probe(s,0,'mon')+'\nCheck the monitor cable before blaming cameras.';
+  const all=s.c.map((_,k)=>k),ip_=s.t==='ip',down=all.filter(k=>!works(s,k)||(!ip_&&probe(s,k,'view').slice(-3)!=='e ✓')),odd=all.filter(k=>softOf(s,k));
+  if(!down.length&&!odd.length)return 'Every camera tests fine. Run "Test all cameras" to confirm.';
+  if(!down.length)return 'Pings pass, so look above the network.\n'+probe(s,odd[0],'view')+'\nThink camera settings, lighting or login.';
+  const k=down[0],head=down.length+' of '+s.n+' cameras affected. '+(down.length>1?'Look first for something they share.':'Probably something only this camera uses.')+'\n';
+  if(!ip_){const v=probe(s,k,'volt');return head+probe(s,k,'view')+'\n'+v+'\n'+(v.includes('12.1')?'Power is good: '+probe(s,k,'bnc')+' If the plug is sound, try the coax, DVR channel, then camera.':'Fix power first: supply, lead and cable size.')}
+  if(!bad(s,k).length)return head+probe(s,k,'ping')+'\nThis is a settings or capacity fault.';
+  if(down.length>1){const w=s.wl?probe(s,k,'wl'):'';return head+(w?w+'\n':'')+probe(s,k,'switch')+(s.rt?'\n'+probe(s,k,'gw'):'')}
+  const l=probe(s,k,'link');return head+l+'\n'+(l.includes('OFF')?probe(s,k,'cable')+' If it passes, try the port, then the camera.':'The link is up, so check the path beyond it: switch uplink, router, wireless.');
+}
+function randomise(s,count){
+  const good=make(s.t,s.n,s.sw,s.rt,true,s.kit);s.c=good.c;s.psu=40;s.f=[];
+  if(s.c.some((_,k)=>problem(s,k)))return 'This equipment cannot run every camera. Build it with a bigger recorder or switch.';
+  while(s.f.length<count){const k=rnd(0,s.n-1),a=parts(s,k),x=a[rnd(0,a.length-1)][0];if(!s.f.includes(x))s.f.push(x)}
+  if(s.t==='ip'&&!rnd(0,4)){const k=rnd(0,s.n-1),c=s.c[k],kind=rnd(0,s.rt?2:1);if(kind===2)c.gw=NET+'254';else if(kind)c.m='16';else c.ip=NET+(s.n>1?31+(k+1)%s.n:1);s.f.pop()}
+  return 'Faults planted. Nothing tells you where: start testing.';
+}
+function lab(s,id,title,brief){
+  let cur=0,fix='';
+  const draw=()=>{
+    const y=scrollY;start(title,brief);app.firstChild.textContent='Back';
+    el('div','Recorder: '+KIT[s.t].rec[s.kit.rec][0]+'\nCameras: '+KIT[s.t].cam[s.kit.cam]+(s.t==='ip'?'\nSwitches: '+KIT.sw[s.kit.swm][0]:'')+'\nMonitor: '+KIT.mon[s.kit.mon],'dev').style.whiteSpace='pre-line';
+    s.c.forEach((c,k)=>{
+      el('h3','Camera '+(k+1)+(s.t==='ip'?' · switch '+(c.s+1):' · coax to DVR'),'unit');
+      if(s.t==='ip')[['ip','IP address'],['m','Prefix'],...(s.rt?[['gw','Gateway']]:[])].forEach(([key,name])=>{const x=el('input','');x.value=c[key];x.placeholder=name;x.setAttribute('aria-label',name+' for camera '+(k+1));x.inputMode='decimal';x.oninput=()=>c[key]=x.value.trim()});
+    });
+    if(s.t==='an')pick('Shared 12 V supply (each camera draws 1 A)',[[0,'Choose…'],[2,'2 A'],[5,'5 A'],[10,'10 A'],[20,'20 A'],[40,'40 A']],s.psu,v=>s.psu=+v);
+    else el('p','Recorder: '+rec(s)+(s.rt?' · camera-side gateway: '+GW:' /24'),'dev');
+    el('h3','Test bench','unit');
+    pick('Camera to check',s.c.map((_,k)=>[k,'Camera '+(k+1)]),cur,v=>{cur=+v;fix='';draw()});
+    const tools=s.t==='ip'?[['ping','Ping'],['link','Check link light'],['cable','Test cable'],['switch','Check switch lights'],['mon','Check monitor'],['view','View picture'],...(s.wl?[['wl','Check wireless link']]:[]),...(s.rt?[['gw','Ping gateway']]:[])]:[['view','View picture'],['volt','Measure voltage'],['bnc','Inspect BNC']];
+    const out=t=>{s.log=t;document.getElementById('msg').textContent=t};
+    tools.forEach(([t,n])=>el('button',n).onclick=()=>out(probe(s,cur,t)));
+    const list=parts(s,cur);
+    pick('Replace or repair',[['','Choose a part…'],...list],fix,v=>fix=v);
+    el('button','Swap it').onclick=()=>{if(!fix)return out('Choose a part first.');const i=s.f.indexOf(fix);if(i<0)return out('Swapped, but that part was fine.');s.f.splice(i,1);out('Faulty part replaced. Test again.')};
+    el('button','Test all cameras','go').onclick=()=>{
+      out(s.c.map((_,k)=>probe(s,k,s.t==='ip'?'ping':'view')).join('\n'));
+      if(!s.f.length&&s.c.every((_,k)=>works(s,k))){if(id){if(!done.includes(id))done.push(id);try{localStorage.setItem('linkup3',JSON.stringify(done))}catch(e){}}s.log+='\nAll cameras working ★';out(s.log)}};
+    el('button','Help me find it').onclick=()=>out(coach(s));
+    if(!id){pick('How many random faults?',[[1,'1'],[2,'2'],[3,'3']],s.num||1,v=>s.num=+v);el('button','Randomise faults').onclick=()=>{s.log=randomise(s,s.num||1);draw()}}
+    footer();const m=document.getElementById('msg');m.style.whiteSpace='pre-line';m.textContent=s.log;scrollTo(0,y);
+  };
+  scrollTo(0,0);draw();
+}
+function sandbox(o={t:'ip',n:2,sw:1,rt:0,...STD}){
+  start('CCTV sandbox','Choose your equipment, then configure and test it.');scrollTo(0,0);
+  const nums=(a,b)=>Array.from({length:b-a+1},(_,i)=>[a+i,a+i]),set=key=>v=>{o[key]=key==='t'?v:+v;sandbox(o)},list=a=>a.map((x,i)=>[i,Array.isArray(x)?x[0]+' ('+x[1]+(a===KIT.sw?' PoE ports)':' channels)'):x]);
+  pick('System',[['ip','IP'],['an','Analog']],o.t,set('t'));pick('Cameras',nums(1,32),o.n,set('n'));
+  if(o.t==='ip'){pick('Switches',nums(1,6),o.sw,set('sw'));pick('Routers',nums(0,2),o.rt,set('rt'));pick('Link to recorder',[[0,'Cable'],[1,'Wireless bridge']],o.wl||0,set('wl'))}
+  pick('Camera model',list(KIT[o.t].cam),o.cam,set('cam'));pick(o.t==='ip'?'NVR':'DVR',list(KIT[o.t].rec),o.rec,set('rec'));
+  if(o.t==='ip')pick('Switch model (all switches)',list(KIT.sw),o.swm,set('swm'));
+  pick('Monitor',list(KIT.mon),o.mon,set('mon'));
+  el('button','Build it','go').onclick=()=>lab(Object.assign(make(o.t,o.n,o.t==='ip'?o.sw:1,o.t==='ip'?o.rt:0,false,{...o}),{wl:o.t==='ip'?o.wl||0:0}),null,'Your '+(o.t==='ip'?'IP':'analog')+' system','Set it up yourself, or press Randomise faults.');
+}
+const FAULTS=[
+ ['Beginner','One camera offline','ip',2,1,0,['cable1']],
+ ['Beginner','One black screen','an',2,1,0,['pwr0']],
+ ['Intermediate','Comes and goes','ip',3,1,0,[],s=>s.c[2].ip=s.c[0].ip],
+ ['Intermediate','Snow on screen','an',4,1,0,['bnc2']],
+ ['Advanced','Half the site is down','ip',4,2,0,['up1']],
+ ['Advanced','Lost across the router','ip',3,1,1,[],s=>s.c[1].gw=NET+'254'],
+ ['Expert','Two problems, one site','ip',4,2,1,['port0'],s=>s.c[3].m='16'],
+ ['Expert','Night shift complaint','an',4,1,0,['drop1','loop3']],
+ ['Beginner','White haze at night','ip',2,1,0,['ir0']],
+ ['Intermediate','Pings but no picture','ip',3,1,0,['pw1']],
+ ['Advanced','Black only after dark','an',4,1,0,['dn2']],
+ ['Expert','Gatehouse keeps dropping','ip',4,1,0,['walign'],s=>s.wl=1]];
+function faultLab(){
+  start('Fault lab','Test first, then swap or correct only what is faulty.');scrollTo(0,0);
+  ['Beginner','Intermediate','Advanced','Expert'].forEach(level=>{el('h3',level,'unit');FAULTS.forEach(([lv,name,t,n,sw,rt,f,tweak],i)=>{
+    if(lv===level)el('button',(done.includes('f'+i)?'✓ ':'')+name+' · '+(t==='ip'?'IP':'Analog')).onclick=()=>{const s=make(t,n,sw,rt,true);s.f=[...f];if(tweak)tweak(s);lab(s,'f'+i,name,lv+'. Get every camera working.')};
+  })});
+}
+const rankHome=home;
+home=function(){rankHome();if(rank!==null)return;el('h3','Practice','sec');el('button','CCTV sandbox').onclick=()=>sandbox();el('button','Fault lab').onclick=faultLab};
+/* My sites: saved on this device only */
+const TYPES={cam:'Camera',rec:'NVR/DVR',sw:'Switch',rt:'Router',br:'Wireless radio',mon:'Monitor'};
+let sites=[];try{sites=JSON.parse(localStorage.getItem('linkup_sites'))||[]}catch(e){}
+const keep=()=>{try{localStorage.setItem('linkup_sites',JSON.stringify(sites))}catch(e){alert('Could not save.')}};
+const screen=(t,b,back)=>{start(t,b);app.firstChild.textContent='Back';app.firstChild.onclick=back};
+const box=(label,ph)=>{el('label',label);const x=el('input','');x.placeholder=ph||'';return x};
+function mySites(){
+  screen('My sites','Saved on this phone only. Never enter passwords.',()=>home());
+  sites.forEach(s=>el('button',s.n).onclick=()=>siteView(s));
+  const n=box('New site name or code');
+  el('button','Add site','go').onclick=()=>{if(!n.value.trim())return;const s={n:n.value.trim(),d:[],h:[]};sites.push(s);keep();siteView(s)};
+}
+function siteView(s){
+  const y=scrollY;screen(s.n,'Add the equipment, then say what each item connects to.',mySites);
+  const t=pick('Device',Object.entries(TYPES),'cam',()=>{}),q=box('How many'),m=box('Brand / model (optional)');q.type='number';q.value=1;
+  el('button','Add','go').onclick=()=>{
+    const first=['sw','rec'].map(k=>s.d.find(d=>d.t===k)).find(Boolean);
+    for(let i=0;i<Math.min(+q.value||0,200);i++){const k=t.value,num=Math.max(0,...s.d.filter(d=>d.t===k).map(d=>d.num))+1;s.d.push({id:Date.now()+'-'+s.d.length,t:k,num,m:m.value.trim(),to:k==='rec'?'':k==='mon'?(s.d.find(d=>d.t==='rec')||{}).id||'':(first||{}).id||''})}
+    keep();siteView(s)};
+  el('button','Fault finding','go').onclick=()=>diagnose(s);
+  s.d.forEach(d=>{
+    el('h3',name(d),'unit');
+    pick('Connects to',[['','Nothing / end of chain'],...s.d.filter(o=>o!==d&&o.t!=='cam'&&o.t!=='mon').map(o=>[o.id,name(o)])],d.to,v=>{d.to=v;keep()});
+    el('button','Remove '+name(d)).onclick=()=>{if(!confirm('Remove '+name(d)+'?'))return;s.d=s.d.filter(o=>o!==d);s.d.forEach(o=>{if(o.to===d.id)o.to=''});keep();siteView(s)};
+  });
+  if(s.h.length)el('h3','Fault history','unit');
+  s.h.forEach(h=>el('div',h,'dev'));
+  el('button','Delete this site').onclick=()=>{if(!confirm('Delete '+s.n+' and its history?'))return;sites.splice(sites.indexOf(s),1);keep();mySites()};
+  scrollTo(0,y);
+}
+const name=d=>TYPES[d.t]+' '+d.num+(d.m?' ('+d.m+')':'');
+function chain(s,d){const c=[d];let x=d;while((x=s.d.find(o=>o.id===x.to))&&!c.includes(x))c.push(x);return c}
+function diagnose(s){
+  screen('Fault finding','Do each test on site, then record what you found.',()=>siteView(s));
+  const cams=s.d.filter(d=>d.t==='cam');
+  if(!cams.length)return el('p','Add at least one camera first.');
+  const c=pick('Camera with the problem',cams.map(d=>[d.id,name(d)]),cams[0].id,()=>{}),
+   y=pick('Symptom',[['off','No video / offline'],['int','Drops in and out'],['img','Poor picture'],['night','Fails only at night'],['scr','Nothing on the monitor']],'off',()=>{}),
+   a=pick('Are other cameras affected too?',[['no','No, only this one'],['yes','Yes, others too']],'no',()=>{}),note=box('Notes');
+  el('button','Show the tests','go').onclick=()=>run(s,cams.find(d=>d.id===c.value),y.value,a.value==='yes',note.value.trim());
+}
+function siteSteps(s,cam,sym,many){
+  const path=chain(s,cam),up=path.slice(1),mon=s.d.find(d=>d.t==='mon'),out=[];
+  const add=(test,cause,see)=>out.push([test,cause,see]);
+  const shared=d=>s.d.filter(o=>o.t==='cam'&&chain(s,o).includes(d)).length;
+  const own=()=>{
+    if(sym==='img'){add('Clean the lens and dome. Check for reflections.','Dirty lens or reflection','Haze, glare or blur.');add('Check focus, image settings and shutter (50 Hz).','Camera settings','Blur, stripes or flicker.')}
+    if(sym==='night'){add('Set Day/Night to Auto and check the recorder clock.','Day/Night setting','Clear by day, black at night.');add('Check for IR reflection off the dome or a wall.','IR reflection','Milky picture at night.');add('Measure power at the camera with IR on.','Weak power at night','Drops out or reboots when IR starts.')}
+    add('Inspect plugs and joints for looseness, corrosion and water.','Bad connector or water damage','Dropouts or no video.');
+    add('Measure power at the camera (supply or PoE).','Camera power','No lights, no video.');
+    add('Test the cable, or swap in a short known good lead.','Faulty cable','Cable test fails or no link.');
+    add('Move the camera to another known good port or channel.','Faulty port or channel','Works on the other port.');
+    if(sym==='off'||sym==='int')add('Check the address for conflicts, and the camera login on the recorder. Skip for analog.','Address or login setting','Ping works with no picture, or comes and goes.');
+    add('Test a known good camera on this cable.','Faulty camera','The good camera works here.')};
+  const common=()=>up.forEach(d=>add('Check '+name(d)+' (feeds '+shared(d)+' of your cameras): power, lights'+(d.t==='br'?', signal, aim, obstructions and channel.':d.t==='rec'?', channels, drive and settings.':', ports and uplink cable.'),name(d)+' or its connection','Everything behind it is affected.'));
+  const screenTests=()=>add('Check '+(mon?name(mon):'the monitor')+': power, input and video cable to the recorder.','Monitor or video cable','No signal on screen while recording continues.');
+  if(sym==='scr'){screenTests();common()}else if(many){common();add('Check the shared power supply under load.','Shared power supply','Several cameras fail together.');own()}else{own();common();screenTests()}
+  return out;
+}
+function run(s,cam,sym,many,note){
+  const list=siteSteps(s,cam,sym,many),ruled=[];let i=0;
+  const log=r=>{s.h.unshift(new Date().toLocaleDateString('en-ZA')+' · '+name(cam)+': '+r+(note?' · '+note:''));keep();siteView(s)};
+  (function next(){
+    screen(name(cam),'Path: '+chain(s,cam).map(name).join(' → '),()=>diagnose(s));
+    if(i>=list.length){el('p','Every listed test passed. Recheck any you were unsure of, or escalate.');el('button','Save as unresolved','go').onclick=()=>log('unresolved');return}
+    el('h3','Test '+(i+1)+' of '+list.length);el('p',list[i][0]);
+    el('button','Found the fault here','go').onclick=()=>log('fixed/found: '+list[i][1]);
+    el('button','This is OK, next test').onclick=()=>{ruled.push(list[i++][1]);next()};
+    el('button','What would I see if this were faulty?').onclick=()=>say(list[i][2],true);
+    footer();if(ruled.length)el('p','Ruled out: '+ruled.join(', '));
+  })();
+}
+function backup(){
+  screen('Backup and restore','Copy this text and keep it outside the app. It holds client details, so store it safely.',()=>home());
+  const a=document.createElement('textarea');a.rows=6;a.style.width='100%';a.value=JSON.stringify({app:'linkup',done,sites});app.append(a);
+  el('button','Copy backup','go').onclick=()=>{a.select();say(document.execCommand('copy')?'Copied.':'Press and hold the text to copy it.',true)};
+  el('button','Restore from the text in the box').onclick=()=>{try{const b=JSON.parse(a.value);if(b.app!=='linkup'||!Array.isArray(b.done)||!Array.isArray(b.sites))throw 0;if(!confirm('Replace progress and sites on this phone?'))return;done=b.done;sites=b.sites;localStorage.setItem('linkup3',JSON.stringify(done));keep();say('Restored.',true)}catch(e){say('That is not a Link Up backup.')}};
+  footer();
+}
+const labHome=home;
+home=function(){labHome();if(rank!==null)return;el('h3','Work','sec');el('button','My sites').onclick=mySites;el('button','Backup and restore').onclick=backup};
 home();
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body></html>
